@@ -1,0 +1,7 @@
+/* index.css */
+@import "tailwindcss";
+
+/* tam ekran yerleşim; Vite default kısıtlarını kaldır */
+html, body, #root { height: 100%; }
+body { margin: 0; }
+#root { max-width: none; padding: 0; }
