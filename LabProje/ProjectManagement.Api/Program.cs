@@ -21,20 +21,21 @@ namespace ProjectManagement.Api
             builder.Services.AddControllers().AddJsonOptions(options =>
             {
                 options.JsonSerializerOptions.ReferenceHandler = ReferenceHandler.IgnoreCycles;
+                options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter());
             });
-            // ===== CORS Politikasýný Ekliyoruz =====
+            // ===== CORS Politikasï¿½nï¿½ Ekliyoruz =====
             builder.Services.AddCors(options =>
             {
                 options.AddPolicy(name: myAllowSpecificOrigins,
                                   policy =>
                                   {
-                                      policy.WithOrigins("http://localhost:5173", "http://localhost:5174") // React uygulamasýnýn adresi
+                                      policy.WithOrigins("http://localhost:5173", "http://localhost:5174") // React uygulamasï¿½nï¿½n adresi
                                             .AllowAnyHeader()
                                             .AllowAnyMethod();
                                   });
             });
-            // ===== Bitiþ =====
-            // ===== JWT Kimlik Doðrulama Servislerini Ekliyoruz =====
+            // ===== Bitiï¿½ =====
+            // ===== JWT Kimlik Doï¿½rulama Servislerini Ekliyoruz =====
             builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
                 .AddJwtBearer(options =>
                 {
@@ -49,8 +50,8 @@ namespace ProjectManagement.Api
                         IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(builder.Configuration["Jwt:Key"]))
                     };
                 });
-            // ===== Bitiþ =====
-            // Veritabaný baðlantýsýný ve DbContext'i projeye tanýtýyoruz.
+            // ===== Bitiï¿½ =====
+            // Veritabanï¿½ baï¿½lantï¿½sï¿½nï¿½ ve DbContext'i projeye tanï¿½tï¿½yoruz.
             var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
             builder.Services.AddDbContext<ProjectManagementDbContext>(options =>
                 options.UseSqlServer(connectionString));
@@ -58,11 +59,11 @@ namespace ProjectManagement.Api
             builder.Services.AddEndpointsApiExplorer();
             builder.Services.AddSwaggerGen(options =>
             {
-                // Güvenlik þemasýný (JWT Bearer) tanýmlýyoruz.
+                // Gï¿½venlik ï¿½emasï¿½nï¿½ (JWT Bearer) tanï¿½mlï¿½yoruz.
                 options.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
                 {
                     In = ParameterLocation.Header,
-                    Description = "Lütfen 'Bearer' yazýp bir boþluk býraktýktan sonra token'ý girin.",
+                    Description = "Lï¿½tfen 'Bearer' yazï¿½p bir boï¿½luk bï¿½raktï¿½ktan sonra token'ï¿½ girin.",
                     Name = "Authorization",
                     Type = SecuritySchemeType.Http,
                     BearerFormat = "JWT",
@@ -95,9 +96,9 @@ namespace ProjectManagement.Api
             }
 
             app.UseHttpsRedirection();
-            app.UseCors(myAllowSpecificOrigins); // YENÝ EKLENEN SATIR
-            app.UseAuthentication(); // Gelenin kimliðini doðrula (token'a bak)
-            app.UseAuthorization();  // Kimliði doðrulananýn yetkisi var mý diye bak
+            app.UseCors(myAllowSpecificOrigins); // YENï¿½ EKLENEN SATIR
+            app.UseAuthentication(); // Gelenin kimliï¿½ini doï¿½rula (token'a bak)
+            app.UseAuthorization();  // Kimliï¿½i doï¿½rulananï¿½n yetkisi var mï¿½ diye bak
 
             
 

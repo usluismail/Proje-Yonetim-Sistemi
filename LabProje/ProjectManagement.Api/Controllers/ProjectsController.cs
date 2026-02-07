@@ -75,7 +75,8 @@ namespace ProjectManagement.Api.Controllers
                     Name = p.Name,
                     Description = p.Description,
                     Deadline = p.Deadline,
-                    Technologies = p.ProjectTechnologies.Select(pt => pt.Technology.Name).ToList()
+                    Technologies = p.ProjectTechnologies.Select(pt => pt.Technology.Name).ToList(),
+                    ApplicationCount = p.ProjectApplications.Count
                 })
                 .ToListAsync();
 
@@ -167,15 +168,22 @@ namespace ProjectManagement.Api.Controllers
         [Authorize(Roles = "Admin")]
         public async Task<IActionResult> DeleteProject(int id)
         {
-            // 1. Silinecek projeyi ID'sine göre veritabanında bul.
-            var projectToDelete = await _context.Projects.FindAsync(id);
+            // 1. Silinecek projeyi ilişkili kayıtlarıyla birlikte bul.
+            var projectToDelete = await _context.Projects
+                .Include(p => p.ProjectApplications)
+                .Include(p => p.ProjectTechnologies)
+                .FirstOrDefaultAsync(p => p.Id == id);
 
             if (projectToDelete == null)
             {
                 return NotFound();
             }
 
-            // 2. Projeyi veritabanından silmek üzere işaretle.
+            // 2. İlişkili kayıtları sil.
+            _context.ProjectApplications.RemoveRange(projectToDelete.ProjectApplications);
+            _context.ProjectTechnologies.RemoveRange(projectToDelete.ProjectTechnologies);
+
+            // 3. Projeyi veritabanından silmek üzere işaretle.
             _context.Projects.Remove(projectToDelete);
 
             // 3. Değişikliği veritabanına kaydet.

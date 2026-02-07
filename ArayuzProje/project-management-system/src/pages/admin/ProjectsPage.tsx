@@ -6,15 +6,30 @@ type Project = {
   name: string;
   description?: string;
   deadline?: string | null;
-  technologies?: string[]; // 💻 Teknolojiler eklendi
+  technologies?: string[];
+  applicationCount?: number;
 };
 
 type Application = {
   id: number;
   studentId: number;
-  studentName?: string;
-  email?: string;
-  status?: "Pending" | "Approved" | "Rejected";
+  firstName: string;
+  lastName: string;
+  schoolNumber: string;
+  email: string;
+  status: "Pending" | "Approved" | "Rejected";
+  applicationDate: string;
+};
+
+type StudentProfile = {
+  id: number;
+  firstName: string;
+  lastName: string;
+  schoolNumber: string;
+  email: string;
+  accountStatus: string;
+  role: string;
+  technologies: string[];
 };
 
 export default function ProjectsPage() {
@@ -28,6 +43,9 @@ export default function ProjectsPage() {
   const [openApps, setOpenApps] = useState<null | Project>(null);
   const [apps, setApps] = useState<Application[]>([]);
   const [appsError, setAppsError] = useState<string>("");
+
+  const [selectedStudent, setSelectedStudent] = useState<StudentProfile | null>(null);
+  const [profileLoading, setProfileLoading] = useState(false);
 
   const [search, setSearch] = useState("");
   const [fromDate, setFromDate] = useState("");
@@ -121,7 +139,7 @@ export default function ProjectsPage() {
     if (!openApps) return;
     setAppsError("");
     try {
-      await api.put(`/api/Projects/${openApps.id}/applications/${applicationId}/approve`);
+      await api.put(`/api/Applications/${applicationId}/approve`);
       setApps((prev) =>
         prev.map((a) => (a.id === applicationId ? { ...a, status: "Approved" } : a))
       );
@@ -134,7 +152,7 @@ export default function ProjectsPage() {
     if (!openApps) return;
     setAppsError("");
     try {
-      await api.put(`/api/Projects/${openApps.id}/applications/${applicationId}/reject`);
+      await api.put(`/api/Applications/${applicationId}/reject`);
       setApps((prev) =>
         prev.map((a) => (a.id === applicationId ? { ...a, status: "Rejected" } : a))
       );
@@ -144,6 +162,18 @@ export default function ProjectsPage() {
   }
 
   // filtreleme
+  async function fetchStudentProfile(studentId: number) {
+    setProfileLoading(true);
+    try {
+      const r = await api.get<StudentProfile>(`/api/Students/${studentId}`);
+      setSelectedStudent(r.data);
+    } catch {
+      setAppsError("Profil bilgisi yüklenemedi.");
+    } finally {
+      setProfileLoading(false);
+    }
+  }
+
   const filteredProjects = useMemo(() => {
     const s = search.toLowerCase().trim();
     const from = fromDate ? new Date(fromDate) : null;
@@ -219,7 +249,14 @@ export default function ProjectsPage() {
           >
             <div className="flex items-start justify-between mb-3">
               <h3 className="text-xl font-semibold text-white">{p.name}</h3>
-              {isDeadlineSoon(p.deadline) && <span className="animate-pulse">⚠️</span>}
+              <div className="flex items-center gap-2">
+                {(p.applicationCount ?? 0) > 0 && (
+                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-indigo-500/20 text-indigo-300 text-xs border border-indigo-400/30 font-medium">
+                    👥 {p.applicationCount} başvuru
+                  </span>
+                )}
+                {isDeadlineSoon(p.deadline) && <span className="animate-pulse">⚠️</span>}
+              </div>
             </div>
 
             <p className="text-sm text-white/70 mb-4 min-h-[60px]">
@@ -406,6 +443,254 @@ export default function ProjectsPage() {
               </button>
             </div>
           </form>
+        </div>
+      )}
+
+      {/* Delete Confirmation Modal */}
+      {openDelete && (
+        <div className="fixed inset-0 z-50 grid place-items-center bg-black/70 backdrop-blur-sm p-4">
+          <div className="w-full max-w-md rounded-2xl border border-white/20 bg-gradient-to-br from-slate-900 to-slate-800 p-8 shadow-2xl">
+            <div className="text-center mb-6">
+              <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-rose-500/20 mb-4">
+                <span className="text-4xl">🗑️</span>
+              </div>
+              <h2 className="text-2xl font-bold text-white mb-2">Projeyi Sil</h2>
+              <p className="text-white/60">
+                <span className="font-semibold text-white">{openDelete.name}</span> projesini
+                silmek istediğinize emin misiniz? Bu işlem geri alınamaz.
+              </p>
+            </div>
+            <div className="flex gap-3">
+              <button
+                onClick={() => setOpenDelete(null)}
+                className="flex-1 rounded-xl px-5 py-3 bg-white/10 hover:bg-white/20 transition-all font-medium"
+              >
+                İptal
+              </button>
+              <button
+                onClick={confirmDelete}
+                className="flex-1 rounded-xl px-5 py-3 bg-rose-600 hover:bg-rose-500 transition-all font-medium shadow-lg shadow-rose-500/30"
+              >
+                🗑️ Evet, Sil
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Applications Modal */}
+      {openApps && (
+        <div className="fixed inset-0 z-50 grid place-items-center bg-black/70 backdrop-blur-sm p-4">
+          <div className="w-full max-w-2xl max-h-[85vh] rounded-2xl border border-white/20 bg-gradient-to-br from-slate-900 to-slate-800 shadow-2xl flex flex-col">
+            {/* Header */}
+            <div className="flex items-center justify-between p-6 border-b border-white/10">
+              <div>
+                <h2 className="text-2xl font-bold bg-gradient-to-r from-indigo-400 to-purple-400 bg-clip-text text-transparent">
+                  👥 Başvuranlar
+                </h2>
+                <p className="text-sm text-white/50 mt-1">{openApps.name}</p>
+              </div>
+              <button
+                onClick={() => { setOpenApps(null); setApps([]); setAppsError(""); }}
+                className="w-10 h-10 rounded-xl bg-white/10 hover:bg-white/20 flex items-center justify-center transition-all text-white/50 hover:text-white"
+              >
+                ✕
+              </button>
+            </div>
+
+            {/* Body */}
+            <div className="flex-1 overflow-y-auto p-6">
+              {appsError && (
+                <div className="mb-4 rounded-xl bg-rose-600/20 border border-rose-500/30 text-rose-300 px-4 py-3 text-sm">
+                  ⚠️ {appsError}
+                </div>
+              )}
+
+              {apps.length === 0 && !appsError ? (
+                <div className="text-center py-12">
+                  <div className="text-5xl mb-4">📭</div>
+                  <p className="text-white/50 text-lg">Bu projeye henüz başvuru yapılmamış.</p>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {apps.map((app) => (
+                    <div
+                      key={app.id}
+                      className="rounded-xl border border-white/10 bg-white/5 p-4 hover:bg-white/10 transition-all"
+                    >
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-3 flex-1 min-w-0">
+                          {/* Avatar */}
+                          <div className="w-10 h-10 rounded-full bg-gradient-to-br from-indigo-500 to-purple-500 flex items-center justify-center text-white font-bold text-sm shrink-0">
+                            {app.firstName?.[0]}{app.lastName?.[0]}
+                          </div>
+
+                          {/* Info */}
+                          <div className="min-w-0 flex-1">
+                            <button
+                              onClick={() => fetchStudentProfile(app.studentId)}
+                              className="text-white font-medium hover:text-indigo-400 transition-colors text-left truncate block"
+                              title="Profili görüntüle"
+                            >
+                              {app.firstName} {app.lastName}
+                            </button>
+                            <div className="flex items-center gap-3 text-xs text-white/50 mt-0.5">
+                              <span>📧 {app.email}</span>
+                              <span>🎓 {app.schoolNumber}</span>
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Status & Actions */}
+                        <div className="flex items-center gap-2 ml-3 shrink-0">
+                          {app.status === "Pending" && (
+                            <>
+                              <button
+                                onClick={() => approveApplication(app.id)}
+                                className="rounded-lg px-3 py-1.5 bg-emerald-600/80 hover:bg-emerald-500 border border-emerald-400/30 transition-all text-xs font-medium"
+                                title="Kabul Et"
+                              >
+                                ✅ Kabul
+                              </button>
+                              <button
+                                onClick={() => rejectApplication(app.id)}
+                                className="rounded-lg px-3 py-1.5 bg-rose-600/80 hover:bg-rose-500 border border-rose-400/30 transition-all text-xs font-medium"
+                                title="Reddet"
+                              >
+                                ❌ Red
+                              </button>
+                            </>
+                          )}
+                          {app.status === "Approved" && (
+                            <span className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-500/20 text-emerald-300 text-xs border border-emerald-400/30 font-medium">
+                              ✅ Kabul Edildi
+                            </span>
+                          )}
+                          {app.status === "Rejected" && (
+                            <span className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-rose-500/20 text-rose-300 text-xs border border-rose-400/30 font-medium">
+                              ❌ Reddedildi
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Application Date */}
+                      <div className="mt-2 text-xs text-white/40 pl-13">
+                        📅 Başvuru: {app.applicationDate ? new Date(app.applicationDate).toLocaleDateString("tr-TR") : "-"}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Student Profile Modal */}
+      {selectedStudent && (
+        <div className="fixed inset-0 z-[60] grid place-items-center bg-black/70 backdrop-blur-sm p-4">
+          <div className="w-full max-w-lg rounded-2xl border border-white/20 bg-gradient-to-br from-slate-900 to-slate-800 p-8 shadow-2xl">
+            {profileLoading ? (
+              <div className="text-center py-12">
+                <div className="animate-spin text-4xl mb-4">⏳</div>
+                <p className="text-white/50">Profil yükleniyor...</p>
+              </div>
+            ) : (
+              <>
+                {/* Header */}
+                <div className="flex items-center justify-between mb-6">
+                  <h2 className="text-2xl font-bold bg-gradient-to-r from-indigo-400 to-purple-400 bg-clip-text text-transparent">
+                    👤 Öğrenci Profili
+                  </h2>
+                  <button
+                    onClick={() => setSelectedStudent(null)}
+                    className="w-10 h-10 rounded-xl bg-white/10 hover:bg-white/20 flex items-center justify-center transition-all text-white/50 hover:text-white"
+                  >
+                    ✕
+                  </button>
+                </div>
+
+                {/* Avatar */}
+                <div className="flex items-center gap-4 mb-6">
+                  <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-indigo-500 to-purple-500 flex items-center justify-center text-white font-bold text-2xl shadow-lg shadow-indigo-500/30">
+                    {selectedStudent.firstName?.[0]}{selectedStudent.lastName?.[0]}
+                  </div>
+                  <div>
+                    <h3 className="text-xl font-bold text-white">
+                      {selectedStudent.firstName} {selectedStudent.lastName}
+                    </h3>
+                    <span className={`inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium mt-1 ${
+                      selectedStudent.accountStatus === "Approved"
+                        ? "bg-emerald-500/20 text-emerald-300 border border-emerald-400/30"
+                        : selectedStudent.accountStatus === "Rejected"
+                        ? "bg-rose-500/20 text-rose-300 border border-rose-400/30"
+                        : "bg-amber-500/20 text-amber-300 border border-amber-400/30"
+                    }`}>
+                      {selectedStudent.accountStatus === "Approved" ? "✅ Onaylı" :
+                       selectedStudent.accountStatus === "Rejected" ? "❌ Reddedildi" : "⏳ Beklemede"}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Details */}
+                <div className="space-y-3 mb-6">
+                  <div className="flex items-center gap-3 rounded-xl bg-white/5 border border-white/10 p-3">
+                    <span className="text-lg">📧</span>
+                    <div>
+                      <p className="text-xs text-white/50">Email</p>
+                      <p className="text-white font-medium">{selectedStudent.email}</p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-3 rounded-xl bg-white/5 border border-white/10 p-3">
+                    <span className="text-lg">🎓</span>
+                    <div>
+                      <p className="text-xs text-white/50">Okul Numarası</p>
+                      <p className="text-white font-medium">{selectedStudent.schoolNumber}</p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-3 rounded-xl bg-white/5 border border-white/10 p-3">
+                    <span className="text-lg">👤</span>
+                    <div>
+                      <p className="text-xs text-white/50">Rol</p>
+                      <p className="text-white font-medium">{selectedStudent.role}</p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Technologies */}
+                <div>
+                  <h4 className="text-sm font-medium text-white/70 mb-3 flex items-center gap-2">
+                    <span>💻</span> Bildiği Teknolojiler
+                  </h4>
+                  <div className="flex flex-wrap gap-2">
+                    {selectedStudent.technologies && selectedStudent.technologies.length > 0 ? (
+                      selectedStudent.technologies.map((tech, i) => (
+                        <span
+                          key={i}
+                          className="inline-flex items-center px-3 py-1 rounded-lg bg-blue-500/20 text-blue-300 text-sm border border-blue-400/30"
+                        >
+                          {tech}
+                        </span>
+                      ))
+                    ) : (
+                      <p className="text-white/40 italic text-sm">Teknoloji bilgisi yok</p>
+                    )}
+                  </div>
+                </div>
+
+                {/* Close Button */}
+                <div className="mt-6 flex justify-end">
+                  <button
+                    onClick={() => setSelectedStudent(null)}
+                    className="rounded-xl px-6 py-2.5 bg-white/10 hover:bg-white/20 transition-all font-medium"
+                  >
+                    Kapat
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
         </div>
       )}
     </div>

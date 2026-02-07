@@ -162,6 +162,34 @@ namespace ProjectManagement.Api.Controllers
         }
 
 
+        [HttpGet("{id:int}")]
+        [Authorize(Roles = "Admin")]
+        public async Task<IActionResult> GetStudentById(int id)
+        {
+            var student = await _context.Students
+                .Include(s => s.StudentTechnologies)
+                    .ThenInclude(st => st.Technology)
+                .Where(s => s.Id == id)
+                .Select(s => new {
+                    s.Id,
+                    s.FirstName,
+                    s.LastName,
+                    s.SchoolNumber,
+                    s.Email,
+                    s.AccountStatus,
+                    s.Role,
+                    Technologies = s.StudentTechnologies
+                        .Select(st => st.Technology.Name)
+                        .ToList()
+                })
+                .FirstOrDefaultAsync();
+
+            if (student == null)
+                return NotFound("Öğrenci bulunamadı.");
+
+            return Ok(student);
+        }
+
         private string GenerateJwtToken(Student student)
         {
             var tokenHandler = new JwtSecurityTokenHandler();

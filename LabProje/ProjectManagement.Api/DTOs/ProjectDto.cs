@@ -12,5 +12,8 @@ namespace ProjectManagement.Api.DTOs
 
         // Projeye ait teknolojilerin sadece isimlerini frontend'e göndermek için
         public List<string> Technologies { get; set; }
+
+        // Projeye yapılan toplam başvuru sayısı
+        public int ApplicationCount { get; set; }
     }
 }
