@@ -32,10 +32,15 @@ type StudentProfile = {
   technologies: string[];
 };
 
+type TechOption = { id: number; name: string };
+
 export default function ProjectsPage() {
   const [projects, setProjects] = useState<Project[]>([]);
   const [loading, setLoading] = useState(true);
   const [msg, setMsg] = useState("");
+
+  const [allTechs, setAllTechs] = useState<TechOption[]>([]);
+  const [editingTechIds, setEditingTechIds] = useState<number[]>([]);
 
   const [openForm, setOpenForm] = useState(false);
   const [editing, setEditing] = useState<Project | null>(null);
@@ -68,6 +73,7 @@ export default function ProjectsPage() {
 
   useEffect(() => {
     load();
+    api.get<TechOption[]>("/api/Technologies").then((r) => setAllTechs(r.data ?? []));
   }, []);
 
   function newProject() {
@@ -78,6 +84,7 @@ export default function ProjectsPage() {
       deadline: "",
       technologies: [],
     });
+    setEditingTechIds([]);
     setOpenForm(true);
   }
 
@@ -87,6 +94,11 @@ export default function ProjectsPage() {
       deadline: p.deadline ? p.deadline.slice(0, 10) : "",
       technologies: p.technologies ?? [],
     });
+    // Teknoloji isimlerinden ID'lere dönüştür
+    const techIds = allTechs
+      .filter((t) => (p.technologies ?? []).includes(t.name))
+      .map((t) => t.id);
+    setEditingTechIds(techIds);
     setOpenForm(true);
   }
 
@@ -98,7 +110,7 @@ export default function ProjectsPage() {
       name: editing.name,
       description: editing.description,
       deadline: editing.deadline ? new Date(editing.deadline).toISOString() : null,
-      technologies: editing.technologies ?? [],
+      technologyIds: editingTechIds,
     };
 
     if (editing.id === 0) {
@@ -107,9 +119,7 @@ export default function ProjectsPage() {
       setMsg("Proje eklendi ✅");
     } else {
       await api.put(`/api/Projects/${editing.id}`, payload);
-      setProjects((prev) =>
-        prev.map((p) => (p.id === editing.id ? { ...editing } : p))
-      );
+      await load();
       setMsg("Proje güncellendi ✅");
     }
     setOpenForm(false);
@@ -378,53 +388,51 @@ export default function ProjectsPage() {
               <label className="text-sm font-medium text-white/80 mb-2 block">
                 💻 Teknolojiler
               </label>
-              <div className="flex flex-wrap gap-2 mb-2">
-                {editing.technologies?.map((tech, i) => (
-                  <span
-                    key={i}
-                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-blue-500/20 text-blue-300 text-xs border border-blue-400/30"
-                  >
-                    {tech}
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setEditing((s) =>
-                          s
-                            ? {
-                                ...s,
-                                technologies: s.technologies?.filter((_, idx) => idx !== i),
-                              }
-                            : s
-                        )
-                      }
-                      className="text-white/50 hover:text-white"
+              <div className="flex flex-wrap gap-2 mb-3">
+                {editingTechIds.map((techId) => {
+                  const tech = allTechs.find((t) => t.id === techId);
+                  return tech ? (
+                    <span
+                      key={techId}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-500/20 text-blue-300 text-xs border border-blue-400/30"
                     >
-                      ❌
-                    </button>
-                  </span>
-                ))}
+                      {tech.name}
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setEditingTechIds((prev) =>
+                            prev.filter((id) => id !== techId)
+                          )
+                        }
+                        className="text-white/50 hover:text-white ml-1"
+                      >
+                        ✕
+                      </button>
+                    </span>
+                  ) : null;
+                })}
               </div>
-
-              <input
-                type="text"
-                placeholder="Yeni teknoloji ekle (Enter ile)"
-                className="w-full rounded-xl bg-white/10 border border-white/20 px-3 py-2 text-sm outline-none focus:border-indigo-400"
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" && e.currentTarget.value.trim()) {
-                    e.preventDefault();
-                    const value = e.currentTarget.value.trim();
-                    setEditing((s) =>
-                      s
-                        ? {
-                            ...s,
-                            technologies: [...(s.technologies ?? []), value],
-                          }
-                        : s
-                    );
-                    e.currentTarget.value = "";
+              <select
+                className="w-full rounded-xl bg-white/10 border border-white/20 px-3 py-2.5 text-sm outline-none focus:border-indigo-400 text-white"
+                value=""
+                onChange={(e) => {
+                  const id = Number(e.target.value);
+                  if (id && !editingTechIds.includes(id)) {
+                    setEditingTechIds((prev) => [...prev, id]);
                   }
                 }}
-              />
+              >
+                <option value="" className="bg-slate-900">
+                  Teknoloji seçin...
+                </option>
+                {allTechs
+                  .filter((t) => !editingTechIds.includes(t.id))
+                  .map((t) => (
+                    <option key={t.id} value={t.id} className="bg-slate-900">
+                      {t.name}
+                    </option>
+                  ))}
+              </select>
             </div>
 
             <div className="flex justify-end gap-3">

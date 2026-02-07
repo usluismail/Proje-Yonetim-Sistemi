@@ -108,33 +108,34 @@ namespace ProjectManagement.Api.Controllers
             return Ok(new { token = token });
         }
         [HttpGet("profile")]
-        [Authorize] // BU SİHİRLİ KELİME BU ENDPOINT'İ KORUR!
+        [Authorize]
         public async Task<IActionResult> GetMyProfile()
         {
-            // 1. Adım: Token'dan kullanıcının ID'sini al.
-            // [Authorize] etiketi sayesinde, bu metoda sadece geçerli bir token'a sahip olanlar erişebilir
-            // ve biz de o token'ın içindeki bilgilere `User` nesnesi üzerinden erişebiliriz.
             var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier);
-            if (userIdClaim == null)
-            {
-                // Normalde [Authorize] olduğu için bu kontrol gereksizdir, ama ek bir güvenlik katmanıdır.
-                return Unauthorized();
-            }
+            if (userIdClaim == null) return Unauthorized();
 
             int userId = int.Parse(userIdClaim.Value);
 
-            // 2. Adım: Veritabanından o ID'ye sahip kullanıcıyı bul.
-            var student = await _context.Students.FindAsync(userId);
+            var student = await _context.Students
+                .Include(s => s.StudentTechnologies)
+                    .ThenInclude(st => st.Technology)
+                .Where(s => s.Id == userId)
+                .Select(s => new {
+                    s.Id,
+                    s.FirstName,
+                    s.LastName,
+                    s.SchoolNumber,
+                    s.Email,
+                    s.AccountStatus,
+                    s.Role,
+                    Technologies = s.StudentTechnologies
+                        .Select(st => new { st.Technology.Id, st.Technology.Name })
+                        .ToList()
+                })
+                .FirstOrDefaultAsync();
 
-            if (student == null)
-            {
-                return NotFound("Kullanıcı bulunamadı.");
-            }
+            if (student == null) return NotFound("Kullanıcı bulunamadı.");
 
-            // 3. Adım: Kullanıcı bilgilerini geri dön.
-            // ÖNEMLİ: Gerçek bir projede asla PasswordHash gibi hassas bilgileri geri dönmeyiz!
-            // Bunun yerine sadece göstermek istediğimiz bilgileri içeren bir DTO (Data Transfer Object) oluştururuz.
-            // Şimdilik öğrenme amaçlı tüm nesneyi dönüyoruz.
             return Ok(student);
         }
         [HttpGet("all")]
@@ -349,6 +350,7 @@ namespace ProjectManagement.Api.Controllers
                 .Include(pa => pa.Project) // Başvuruyla ilişkili Project nesnesini de yükle!
                 .Select(pa => new MyApplicationDto
                 {
+                    Id = pa.Id,
                     ProjectId = pa.ProjectId,
                     ProjectName = pa.Project.Name,
                     ProjectDescription = pa.Project.Description,

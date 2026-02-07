@@ -25,12 +25,13 @@ export default function Layout() {
                 <NavLink to="/admin" className={activeCls}>Admin</NavLink>
                 <NavLink to="/admin/students" className={activeCls}>Öğrenciler</NavLink>
                 <NavLink to="/admin/projects" className={activeCls}>Projeler</NavLink>
+                <NavLink to="/admin/technologies" className={activeCls}>Teknolojiler</NavLink>
               </>
             )}
 
             {role === "Student" && (
               <>
-                <NavLink to="/student" className={activeCls}>Öğrenci</NavLink>
+                <NavLink to="/student" className={activeCls}>Projeler</NavLink>
                 <NavLink to="/student/applications" className={activeCls}>Başvurularım</NavLink>
               </>
             )}
@@ -53,15 +54,25 @@ export default function Layout() {
                 </Link>
               </div>
             ) : (
-              <button
-                className="rounded-xl px-3 py-1.5 bg-rose-600 hover:bg-rose-700 transition"
-                onClick={() => {
-                  clearSession();
-                  nav("/login", { replace: true });
-                }}
-              >
-                Çıkış
-              </button>
+              <div className="flex items-center gap-2">
+                {role === "Student" && (
+                  <Link
+                    to="/student/profile"
+                    className="rounded-xl px-3 py-1.5 bg-white/10 hover:bg-white/20 transition flex items-center gap-1.5"
+                  >
+                    👤 Profil
+                  </Link>
+                )}
+                <button
+                  className="rounded-xl px-3 py-1.5 bg-rose-600 hover:bg-rose-700 transition"
+                  onClick={() => {
+                    clearSession();
+                    nav("/login", { replace: true });
+                  }}
+                >
+                  Çıkış
+                </button>
+              </div>
             )}
           </div>
         </div>

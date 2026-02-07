@@ -6,7 +6,9 @@ import StudentDashboard from "./pages/student/StudentDashboard";
 import ProtectedRoute from "./auth/ProtectedRoute";
 import StudentsPage from "./pages/admin/StudentsPage"; 
 import ProjectsPage from "./pages/admin/ProjectsPage"; 
+import TechnologiesPage from "./pages/admin/TechnologiesPage";
 import MyApplicationsPage from "./pages/student/MyApplicationsPage"; 
+import StudentProfilePage from "./pages/student/StudentProfilePage";
 import RegisterPage from "./pages/auth/RegisterPage"; 
 
 const router = createBrowserRouter([ 
@@ -45,6 +47,14 @@ const router = createBrowserRouter([
         ),
       },
       {
+        path: "admin/technologies",
+        element: (
+          <ProtectedRoute allow={["Admin"]}>
+            <TechnologiesPage />
+          </ProtectedRoute>
+        ),
+      },
+      {
         path: "student",
         element: (
           <ProtectedRoute allow={["Student"]}>
@@ -59,7 +69,15 @@ const router = createBrowserRouter([
             <MyApplicationsPage />
           </ProtectedRoute>
         ),
-      },  
+      },
+      {
+        path: "student/profile",
+        element: (
+          <ProtectedRoute allow={["Student"]}>
+            <StudentProfilePage />
+          </ProtectedRoute>
+        ),
+      },
       { path: "*", element: <div style={{padding:20}}>NO MATCH</div> }
  
     ],

@@ -132,9 +132,34 @@ namespace ProjectManagement.Api.Controllers
             await _context.Projects.AddAsync(newProject);
             await _context.SaveChangesAsync();
 
-            // Başarılı bir şekilde oluşturulduğunda, 201 Created cevabı ile birlikte
-            // oluşturulan projenin kendisini geri dönüyoruz.
-            return CreatedAtAction(nameof(GetAllProjects), new { id = newProject.Id }, newProject);
+            // Teknolojileri ekle
+            if (projectDto.TechnologyIds != null && projectDto.TechnologyIds.Any())
+            {
+                foreach (var techId in projectDto.TechnologyIds)
+                {
+                    _context.ProjectTechnologies.Add(new ProjectTechnology
+                    {
+                        ProjectId = newProject.Id,
+                        TechnologyId = techId
+                    });
+                }
+                await _context.SaveChangesAsync();
+            }
+
+            var result = new ProjectDto
+            {
+                Id = newProject.Id,
+                Name = newProject.Name,
+                Description = newProject.Description,
+                Deadline = newProject.Deadline,
+                Technologies = await _context.ProjectTechnologies
+                    .Where(pt => pt.ProjectId == newProject.Id)
+                    .Select(pt => pt.Technology.Name)
+                    .ToListAsync(),
+                ApplicationCount = 0
+            };
+
+            return CreatedAtAction(nameof(GetAllProjects), new { id = newProject.Id }, result);
         }
         // --- PROJE BİLGİSİ GÜNCELLEYEN ENDPOINT ---
         [HttpPut("{id}")] // PUT /api/projects/5 gibi bir adrese istek atılacak
@@ -155,11 +180,27 @@ namespace ProjectManagement.Api.Controllers
             projectToUpdate.Description = projectDto.Description;
             projectToUpdate.Deadline = projectDto.Deadline;
 
-            // 3. Değişiklikleri veritabanına kaydet.
+            // 3. Teknolojileri senkronize et
+            if (projectDto.TechnologyIds != null)
+            {
+                var existingTechs = await _context.ProjectTechnologies
+                    .Where(pt => pt.ProjectId == id)
+                    .ToListAsync();
+                _context.ProjectTechnologies.RemoveRange(existingTechs);
+
+                foreach (var techId in projectDto.TechnologyIds)
+                {
+                    _context.ProjectTechnologies.Add(new ProjectTechnology
+                    {
+                        ProjectId = id,
+                        TechnologyId = techId
+                    });
+                }
+            }
+
+            // 4. Değişiklikleri veritabanına kaydet.
             await _context.SaveChangesAsync();
 
-            // 4. Başarılı olduğunu belirtmek için 204 No Content cevabı dön.
-            // Bu, "İşlemin başarılı oldu, sana geri döndürecek bir içeriğim yok" demektir.
             return NoContent();
         }
 
@@ -274,11 +315,13 @@ namespace ProjectManagement.Api.Controllers
                 return BadRequest("Bu projeye zaten başvurdunuz.");
             }
 
-            // Adım 4: Öğrencinin toplam başvuru sayısını kontrol et (en fazla 3 kuralı).
-            var applicationCount = await _context.ProjectApplications.CountAsync(pa => pa.StudentId == studentId);
+            // Adım 4: Öğrencinin aktif başvuru sayısını kontrol et (sadece Pending + Approved sayılır).
+            var applicationCount = await _context.ProjectApplications
+                .CountAsync(pa => pa.StudentId == studentId && 
+                    (pa.Status == ApplicationStatus.Pending || pa.Status == ApplicationStatus.Approved));
             if (applicationCount >= 3)
             {
-                return BadRequest("Başvuru limitinize ulaştınız. En fazla 3 projeye başvurabilirsiniz.");
+                return BadRequest("Başvuru limitinize ulaştınız. En fazla 3 aktif başvurunuz olabilir.");
             }
 
             // Adım 5: Tüm kontrollerden geçtiyse, başvuruyu oluştur.
@@ -294,6 +337,28 @@ namespace ProjectManagement.Api.Controllers
 
             return Ok("Projeye başarıyla başvurdunuz.");
         }
+
+        // --- ÖĞRENCİNİN BAŞVURUSUNU İPTAL ETTİĞİ ENDPOINT ---
+        [HttpDelete("{projectId}/apply")]
+        [Authorize(Roles = "Student")]
+        public async Task<IActionResult> CancelApplication(int projectId)
+        {
+            var studentIdClaim = User.FindFirst(ClaimTypes.NameIdentifier);
+            if (studentIdClaim == null) return Unauthorized();
+            int studentId = int.Parse(studentIdClaim.Value);
+
+            var application = await _context.ProjectApplications
+                .FirstOrDefaultAsync(pa => pa.StudentId == studentId && pa.ProjectId == projectId && pa.Status == ApplicationStatus.Pending);
+
+            if (application == null)
+                return NotFound("Aktif başvuru bulunamadı veya başvuru iptal edilemez.");
+
+            _context.ProjectApplications.Remove(application);
+            await _context.SaveChangesAsync();
+
+            return NoContent();
+        }
+
         // Controllers/ProjectsController.cs
 
         [HttpGet("{projectId}/applications")]

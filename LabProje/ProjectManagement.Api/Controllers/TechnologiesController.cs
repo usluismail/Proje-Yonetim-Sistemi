@@ -52,5 +52,25 @@ namespace ProjectManagement.Api.Controllers
 
             return Ok(newTechnology);
         }
+
+        // --- TEKNOLOJİ SİLEN ENDPOINT ---
+        [HttpDelete("{id}")]
+        [Authorize(Roles = "Admin")]
+        public async Task<IActionResult> DeleteTechnology(int id)
+        {
+            var technology = await _context.Technologies.FindAsync(id);
+            if (technology == null) return NotFound("Teknoloji bulunamadı.");
+
+            // İlişkili kayıtları temizle
+            var studentTechs = await _context.StudentTechnologies.Where(st => st.TechnologyId == id).ToListAsync();
+            var projectTechs = await _context.ProjectTechnologies.Where(pt => pt.TechnologyId == id).ToListAsync();
+            _context.StudentTechnologies.RemoveRange(studentTechs);
+            _context.ProjectTechnologies.RemoveRange(projectTechs);
+
+            _context.Technologies.Remove(technology);
+            await _context.SaveChangesAsync();
+
+            return NoContent();
+        }
     }
 }

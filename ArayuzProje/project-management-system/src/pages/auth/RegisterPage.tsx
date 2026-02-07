@@ -1,6 +1,8 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { api } from "../../api/client";
 import { useNavigate, Link } from "react-router-dom";
+
+type TechOption = { id: number; name: string };
 
 type Form = {
   firstName: string;
@@ -8,7 +10,6 @@ type Form = {
   schoolNumber: string;
   email: string;
   password: string;
-  technologies: string; // virgülle ayır (React, C#, OOP)
 };
 
 export default function RegisterPage() {
@@ -18,40 +19,43 @@ export default function RegisterPage() {
     schoolNumber: "",
     email: "",
     password: "",
-    technologies: ""
   });
+  const [allTechs, setAllTechs] = useState<TechOption[]>([]);
+  const [selectedTechIds, setSelectedTechIds] = useState<number[]>([]);
   const [msg, setMsg] = useState("");
   const [loading, setLoading] = useState(false);
   const nav = useNavigate();
 
+  useEffect(() => {
+    api.get<TechOption[]>("/api/Technologies").then((r) => setAllTechs(r.data ?? []));
+  }, []);
+
   async function submit(e: React.FormEvent) {
-  e.preventDefault();
-  setMsg("");
-  setLoading(true);
-  try {
-    const payload = {
-      firstName: f.firstName.trim(),
-      lastName: f.lastName.trim(),
-      schoolNumber: f.schoolNumber.trim(),
-      email: f.email.trim(),
-      password: f.password, // min 6 gibi bir client-side kontrol koyabilirsin
-      technologies: f.technologies
-        .split(",")
-        .map(t => t.trim())
-        .filter(Boolean)            // boşları at
-        .join(",") || null,         // boşsa null gönder
-    };
+    e.preventDefault();
+    setMsg("");
+    setLoading(true);
+    try {
+      const payload = {
+        firstName: f.firstName.trim(),
+        lastName: f.lastName.trim(),
+        schoolNumber: f.schoolNumber.trim(),
+        email: f.email.trim(),
+        password: f.password,
+        technologyIds: selectedTechIds,
+      };
 
-    await api.post("/api/Students/register", payload);
+      await api.post("/api/Students/register", payload);
 
-    setMsg("Kayıt alındı. Admin onayından sonra giriş yapabilirsiniz.");
-    setTimeout(() => nav("/login"), 1200);
-  } catch (err: any) {
-    setMsg(err?.response?.data ?? "Kayıt sırasında bir hata oluştu.");
-  } finally {
-    setLoading(false);
+      setMsg("Kayıt alındı. Admin onayından sonra giriş yapabilirsiniz.");
+      setTimeout(() => nav("/login"), 1200);
+    } catch (err: any) {
+      setMsg(err?.response?.data ?? "Kayıt sırasında bir hata oluştu.");
+    } finally {
+      setLoading(false);
+    }
   }
-}
+
+  const availableTechs = allTechs.filter((t) => !selectedTechIds.includes(t.id));
 
 
   return (
@@ -97,15 +101,49 @@ export default function RegisterPage() {
 
           <div>
             <label className="text-sm text-white/70">Bildiği Teknolojiler</label>
-            <input
-              placeholder="Örn: React, C#, OOP, ASP.NET"
-              className="mt-1 w-full rounded-lg bg-white/10 px-3 py-2 outline-none"
-              value={f.technologies}
-              onChange={e => setF({ ...f, technologies: e.target.value })}
-            />
-            <div className="text-xs text-white/50 mt-1">
-              Virgülle ayırarak yazabilirsiniz.
+            <div className="flex flex-wrap gap-1.5 mt-1 mb-2 min-h-[28px]">
+              {selectedTechIds.map((techId) => {
+                const tech = allTechs.find((t) => t.id === techId);
+                return tech ? (
+                  <span
+                    key={techId}
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-blue-500/20 text-blue-300 text-xs border border-blue-400/30"
+                  >
+                    {tech.name}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setSelectedTechIds((prev) =>
+                          prev.filter((id) => id !== techId)
+                        )
+                      }
+                      className="text-white/50 hover:text-white"
+                    >
+                      ✕
+                    </button>
+                  </span>
+                ) : null;
+              })}
             </div>
+            <select
+              className="w-full rounded-lg bg-white/10 px-3 py-2 outline-none text-white text-sm"
+              value=""
+              onChange={(e) => {
+                const id = Number(e.target.value);
+                if (id && !selectedTechIds.includes(id)) {
+                  setSelectedTechIds((prev) => [...prev, id]);
+                }
+              }}
+            >
+              <option value="" className="bg-slate-900">
+                Teknoloji seçin...
+              </option>
+              {availableTechs.map((t) => (
+                <option key={t.id} value={t.id} className="bg-slate-900">
+                  {t.name}
+                </option>
+              ))}
+            </select>
           </div>
 
           <button
