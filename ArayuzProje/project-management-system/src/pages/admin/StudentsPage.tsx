@@ -31,7 +31,9 @@ export default function StudentsPage() {
   const [search, setSearch] = useState("");
   const [techFilter, setTechFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState<"all" | "Approved" | "Rejected" | "Pending">("all");
-
+  // 📄 Sayfalama
+  const PAGE_SIZE = 20;
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   async function load() {
     setLoading(true);
     try {
@@ -86,6 +88,14 @@ export default function StudentsPage() {
       return matchSearch && matchTech && matchStatus;
     });
   }, [rows, search, techFilter, statusFilter]);
+
+  // Sayfa sıfırlama: filtre değişince görünen sayı sıfırlanır
+  useEffect(() => {
+    setVisibleCount(PAGE_SIZE);
+  }, [search, techFilter, statusFilter]);
+
+  const visibleRows = useMemo(() => filteredRows.slice(0, visibleCount), [filteredRows, visibleCount]);
+  const hasMore = visibleCount < filteredRows.length;
 
   const badge = (s: Student["_status"]) => {
     const config = {
@@ -228,7 +238,7 @@ export default function StudentsPage() {
                 </tr>
               </thead>
               <tbody className="text-sm">
-                {filteredRows.map((s) => (
+                {visibleRows.map((s) => (
                   <tr key={s.id} className="border-t border-white/10 hover:bg-white/5 transition-colors">
                     <td className="px-5 py-4 text-white font-medium">
                       {(s.firstName || "-") + " " + (s.lastName || "")}
@@ -289,7 +299,7 @@ export default function StudentsPage() {
                   </tr>
                 ))}
 
-                {!filteredRows.length && (
+                {!visibleRows.length && (
                   <tr>
                     <td colSpan={6} className="px-5 py-16 text-center">
                       <div className="text-6xl mb-4">🔍</div>
@@ -303,17 +313,27 @@ export default function StudentsPage() {
           </div>
 
           {filteredRows.length > 0 && (
-            <div className="border-t border-white/10 px-5 py-4 flex items-center justify-between text-sm text-white/60">
-              <div>
-                Toplam <span className="font-semibold text-white">{filteredRows.length}</span> öğrenci gösteriliyor
+            <div className="border-t border-white/10 px-5 py-4 flex flex-col items-center gap-3">
+              <div className="flex items-center justify-between w-full text-sm text-white/60">
+                <div>
+                  Gösterilen: <span className="font-semibold text-white">{visibleRows.length}</span> / {filteredRows.length} öğrenci
+                </div>
+                <div className="text-xs">
+                  {rows.length !== filteredRows.length && (
+                    <span className="text-amber-400">
+                      {rows.length} öğrenciden {filteredRows.length} tanesi filtrelendi
+                    </span>
+                  )}
+                </div>
               </div>
-              <div className="text-xs">
-                {rows.length !== filteredRows.length && (
-                  <span className="text-amber-400">
-                    {rows.length} öğrenciden {filteredRows.length} tanesi filtrelendi
-                  </span>
-                )}
-              </div>
+              {hasMore && (
+                <button
+                  onClick={() => setVisibleCount((prev) => prev + PAGE_SIZE)}
+                  className="rounded-xl px-6 py-2.5 bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 transition-all duration-200 font-medium shadow-lg shadow-indigo-500/30 flex items-center gap-2"
+                >
+                  📋 Daha Fazla Göster ({filteredRows.length - visibleCount} kaldı)
+                </button>
+              )}
             </div>
           )}
         </div>

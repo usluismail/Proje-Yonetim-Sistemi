@@ -96,9 +96,13 @@ namespace ProjectManagement.Api.Controllers
             }
 
             // 3. Adım: Proje gereksinimi! Admin tarafından onaylanmış mı diye kontrol et.
-            if (user.AccountStatus != AccountStatus.Approved)
+            if (user.AccountStatus == AccountStatus.Pending)
             {
-                return Unauthorized("Hesabınız henüz admin tarafından onaylanmamıştır.");
+                return Unauthorized(new { message = "Hesabınız henüz admin tarafından onaylanmamıştır. Lütfen bekleyiniz.", status = "Pending" });
+            }
+            if (user.AccountStatus == AccountStatus.Rejected)
+            {
+                return Unauthorized(new { message = "Hesabınız admin tarafından reddedilmiştir.", status = "Rejected" });
             }
 
             // 4. Adım: Tüm kontrollerden geçtiyse, kullanıcı için bir JWT oluştur.
@@ -145,6 +149,7 @@ namespace ProjectManagement.Api.Controllers
             var students = await _context.Students
                 .Include(s => s.StudentTechnologies)
                     .ThenInclude(st => st.Technology)
+                .OrderByDescending(s => s.Id)
                 .Select(s => new {
                     s.Id,
                     s.FirstName,
@@ -202,8 +207,8 @@ namespace ProjectManagement.Api.Controllers
                 {
             new Claim(ClaimTypes.NameIdentifier, student.Id.ToString()),
             new Claim(ClaimTypes.Email, student.Email),
-            new Claim(ClaimTypes.Role, student.Role) // YENİ EKLENEN SATIR
-            // İleride rol ekleyebiliriz: new Claim(ClaimTypes.Role, "Student")
+            new Claim(ClaimTypes.Role, student.Role),
+            new Claim("name", student.FirstName + " " + student.LastName)
         }),
                 Expires = DateTime.UtcNow.AddHours(1), // Token 1 saat geçerli olacak
                 Issuer = _configuration["Jwt:Issuer"],

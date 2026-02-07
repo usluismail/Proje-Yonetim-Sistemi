@@ -1,8 +1,9 @@
 import { NavLink, Link, Outlet, useNavigate } from "react-router-dom";
-import { clearSession, getRole } from "../auth/session";
+import { clearSession, getRole, getUserName } from "../auth/session";
 
 export default function Layout() {
   const role = getRole();
+  const userName = getUserName();
   const nav = useNavigate();
 
   const linkCls =
@@ -15,10 +16,6 @@ export default function Layout() {
       {/* Topbar */}
       <header className="sticky top-0 z-10 border-b border-white/10 bg-slate-950/70 backdrop-blur">
         <div className="px-6 py-4 flex items-center gap-6">
-          <NavLink to="/" className="font-semibold tracking-wide text-white">
-            PM System
-          </NavLink>
-
           <nav className="flex gap-2">
             {role === "Admin" && (
               <>

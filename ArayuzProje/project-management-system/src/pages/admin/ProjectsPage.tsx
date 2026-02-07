@@ -55,6 +55,7 @@ export default function ProjectsPage() {
   const [search, setSearch] = useState("");
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
+  const [deadlineFilter, setDeadlineFilter] = useState<"all" | "active" | "soon" | "expired">("all");
 
   const appsTitle = useMemo(
     () => (openApps ? `Başvurular — ${openApps.name}` : ""),
@@ -194,9 +195,18 @@ export default function ProjectsPage() {
       const matchesSearch =
         !s ||
         p.name.toLowerCase().includes(s) ||
-        (p.description ?? "").toLowerCase().includes(s);
+        (p.description ?? "").toLowerCase().includes(s) ||
+        (p.technologies ?? []).some((t) => t.toLowerCase().includes(s));
 
-      if (!from && !to) return matchesSearch;
+      if (!from && !to && !matchesSearch) return false;
+      if (!matchesSearch) return false;
+      if (!from && !to) {
+        // tarih filtresi
+        if (deadlineFilter === "active") return !deadlineInfo(p.deadline).expired;
+        if (deadlineFilter === "soon") { const i = deadlineInfo(p.deadline); return !i.expired && i.daysLeft <= 3; }
+        if (deadlineFilter === "expired") return deadlineInfo(p.deadline).expired;
+        return true;
+      }
       if (!p.deadline) return false;
       const d = new Date(p.deadline);
       if (isNaN(d.getTime())) return false;
@@ -204,7 +214,7 @@ export default function ProjectsPage() {
       const beforeTo = !to || d <= to;
       return matchesSearch && afterFrom && beforeTo;
     });
-  }, [projects, search, fromDate, toDate]);
+  }, [projects, search, fromDate, toDate, deadlineFilter]);
 
   const formatDate = (iso?: string | null) => {
     if (!iso) return "-";
@@ -221,6 +231,20 @@ export default function ProjectsPage() {
     const days = diff / (1000 * 60 * 60 * 24);
     return days <= 7 && days >= 0;
   };
+
+  /** Tarihe göre durum hesapla */
+  function deadlineInfo(deadline?: string | null) {
+    if (!deadline) return { label: null, cls: "", expired: false, daysLeft: Infinity };
+    const d = new Date(deadline);
+    if (isNaN(d.getTime())) return { label: null, cls: "", expired: false, daysLeft: Infinity };
+    const now = new Date();
+    const diff = d.getTime() - now.getTime();
+    const days = Math.ceil(diff / (1000 * 60 * 60 * 24));
+    if (days < 0) return { label: "Süre Doldu", cls: "border-rose-500/50 bg-rose-500/10", expired: true, daysLeft: days };
+    if (days === 0) return { label: "Son Gün!", cls: "border-red-500/50 bg-red-500/10 ring-2 ring-red-500/20", expired: false, daysLeft: 0 };
+    if (days <= 3) return { label: `Son ${days} gün`, cls: "border-orange-500/50 bg-orange-500/10", expired: false, daysLeft: days };
+    return { label: null, cls: "", expired: false, daysLeft: days };
+  }
 
   return (
     <div className="min-h-screen">
@@ -248,24 +272,76 @@ export default function ProjectsPage() {
             </button>
           </div>
         </div>
-      </div>
 
+        {/* 🔍 Arama ve Tarih Filtresi */}
+        <div className="flex flex-col sm:flex-row gap-3 mt-4">
+          <div className="relative flex-1">
+            <span className="absolute left-3 top-1/2 -translate-y-1/2 text-white/40">🔍</span>
+            <input
+              placeholder="Proje, açıklama veya teknoloji ara..."
+              className="w-full rounded-xl bg-white/5 border border-white/10 pl-10 pr-4 py-2.5 outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-400/20 transition-all"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </div>
+          <div className="flex gap-2 flex-wrap">
+            {([
+              { key: "all" as const, label: "Tümü" },
+              { key: "active" as const, label: "Aktif" },
+              { key: "soon" as const, label: "⚠️ Yaklaşan" },
+              { key: "expired" as const, label: "Süresi Dolan" },
+            ]).map((f) => (
+              <button
+                key={f.key}
+                onClick={() => setDeadlineFilter(f.key)}
+                className={`rounded-xl px-3 py-2 text-sm border transition-all ${
+                  deadlineFilter === f.key
+                    ? "bg-indigo-600/30 border-indigo-400/50 text-indigo-300"
+                    : "bg-white/5 border-white/10 text-white/60 hover:bg-white/10"
+                }`}
+              >
+                {f.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
       {/* Liste */}
       <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-        {filteredProjects.map((p) => (
+        {filteredProjects.map((p) => {
+          const info = deadlineInfo(p.deadline);
+          return (
           <div
             key={p.id}
-            className="rounded-2xl border border-white/10 bg-white/5 p-6 hover:bg-white/10 transition-all duration-300"
+            className={`rounded-2xl border p-6 transition-all duration-300 ${
+              info.expired
+                ? "border-rose-500/30 bg-rose-500/5 opacity-75"
+                : info.daysLeft === 0
+                ? "border-red-500/50 bg-red-500/10 ring-2 ring-red-500/20"
+                : info.daysLeft <= 3
+                ? "border-orange-400/40 bg-orange-500/5"
+                : "border-white/10 bg-white/5 hover:bg-white/10"
+            }`}
           >
             <div className="flex items-start justify-between mb-3">
               <h3 className="text-xl font-semibold text-white">{p.name}</h3>
               <div className="flex items-center gap-2">
+                {info.label && (
+                  <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium border ${
+                    info.expired
+                      ? "bg-rose-500/20 text-rose-300 border-rose-400/30"
+                      : info.daysLeft === 0
+                      ? "bg-red-500/20 text-red-300 border-red-400/30 animate-pulse"
+                      : "bg-orange-500/20 text-orange-300 border-orange-400/30"
+                  }`}>
+                    {info.expired ? "⛔" : info.daysLeft === 0 ? "🔥" : "⚠️"} {info.label}
+                  </span>
+                )}
                 {(p.applicationCount ?? 0) > 0 && (
                   <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-indigo-500/20 text-indigo-300 text-xs border border-indigo-400/30 font-medium">
                     👥 {p.applicationCount} başvuru
                   </span>
                 )}
-                {isDeadlineSoon(p.deadline) && <span className="animate-pulse">⚠️</span>}
               </div>
             </div>
 
@@ -299,7 +375,9 @@ export default function ProjectsPage() {
               )}
             </div>
 
-            <p className="text-sm text-white/50 mb-5 border-t border-white/10 pt-3">
+            <p className={`text-sm mb-5 border-t border-white/10 pt-3 ${
+              info.expired ? "text-rose-400" : info.daysLeft <= 3 ? "text-orange-400" : "text-white/50"
+            }`}>
               📆 Bitiş: <span>{formatDate(p.deadline)}</span>
             </p>
 
@@ -324,7 +402,8 @@ export default function ProjectsPage() {
               </button>
             </div>
           </div>
-        ))}
+          );
+        })}
       </div>
 
       {/* Form Modal */}

@@ -17,7 +17,16 @@ export default function Login() {
       setSession(r.data.token);
       nav(getRole() === "Admin" ? "/admin" : "/student", { replace: true });
     } catch (ex: any) {
-      setErr(ex.response?.data?.message || "Giriş başarısız");
+      const data = ex.response?.data;
+      const msg = typeof data === "object" && data?.message ? data.message : (typeof data === "string" ? data : "Giriş başarısız");
+      const status = typeof data === "object" && data?.status ? data.status : null;
+      if (status === "Pending") {
+        setErr("⏳ " + msg);
+      } else if (status === "Rejected") {
+        setErr("❌ " + msg);
+      } else {
+        setErr(msg);
+      }
     }
   }
 

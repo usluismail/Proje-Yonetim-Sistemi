@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api } from "../../api/client";
 import { Link } from "react-router-dom";
+import { getUserName } from "../../auth/session";
 
 type Project = { 
   id: number; 
@@ -84,7 +85,7 @@ export default function AdminDashboard() {
       {/* Header */}
       <div>
         <h1 className="text-4xl font-bold bg-gradient-to-r from-indigo-400 to-purple-400 bg-clip-text text-transparent mb-2">
-          🎯 Admin Paneli
+          🎯 Hoş Geldin, {getUserName() || "Admin"}
         </h1>
         <p className="text-white/60">Proje yönetim sistemine hoş geldiniz</p>
       </div>

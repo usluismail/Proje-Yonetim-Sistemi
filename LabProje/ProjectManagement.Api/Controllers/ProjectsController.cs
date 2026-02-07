@@ -301,10 +301,16 @@ namespace ProjectManagement.Api.Controllers
             int studentId = int.Parse(studentIdClaim.Value);
 
             // Adım 2: Başvurulan projenin veritabanında var olup olmadığını kontrol et.
-            var projectExists = await _context.Projects.AnyAsync(p => p.Id == projectId);
-            if (!projectExists)
+            var project = await _context.Projects.FirstOrDefaultAsync(p => p.Id == projectId);
+            if (project == null)
             {
                 return NotFound("Başvurmak istediğiniz proje bulunamadı.");
+            }
+
+            // Adım 2.5: Projenin bitiş tarihi geçmiş mi kontrol et.
+            if (project.Deadline < DateTime.UtcNow)
+            {
+                return BadRequest("Bu projenin başvuru süresi dolmuştur.");
             }
 
             // Adım 3: Öğrencinin bu projeye daha önce başvurup başvurmadığını kontrol et.

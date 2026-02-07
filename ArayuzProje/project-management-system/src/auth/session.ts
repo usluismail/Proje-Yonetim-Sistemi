@@ -16,6 +16,7 @@ export function setSession(token: string) {
   try {
     const payload = parseJwt(token);
     if (payload?.role) localStorage.setItem("role", payload.role);
+    if (payload?.name) localStorage.setItem("userName", payload.name);
   } catch { /* ignore */ }
 }
 
@@ -27,7 +28,12 @@ export function getRole(): "Admin" | "Student" | null {
   return (localStorage.getItem("role") as any) ?? null;
 }
 
+export function getUserName(): string | null {
+  return localStorage.getItem("userName");
+}
+
 export function clearSession() {
   localStorage.removeItem("token");
   localStorage.removeItem("role");
+  localStorage.removeItem("userName");
 }
